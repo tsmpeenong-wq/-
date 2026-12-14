@@ -1,0 +1,16 @@
+{
+  "name": "บันทึกการล้างรถ - Peenong & Saha Oil",
+  "short_name": "บันทึกล้างรถ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F2C59",
+  "theme_color": "#0F2C59",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

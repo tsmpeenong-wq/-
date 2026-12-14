@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0F2C59">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <title>ระบบบันทึกการล้างรถ</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand-navy: #0F2C59;
+      --brand-navy-dark: #091B3A;
+      --brand-orange: #F37021;
+      --brand-red: #D92323;
+      --brand-ice: #EBF3FA;
+      --bg-soft: #F3F6FA;
+    }
+    body { font-family: 'Prompt', sans-serif; background-color: var(--bg-soft); color: #1e293b; padding-bottom: 48px; }
+    .app-header {
+      background: linear-gradient(135deg, var(--brand-navy-dark) 0%, var(--brand-navy) 70%, #194582 100%);
+      color: #fff; padding: 18px 16px 36px; border-radius: 0 0 26px 26px;
+      border-bottom: 4px solid var(--brand-orange); box-shadow: 0 8px 24px rgba(9, 27, 58, 0.28);
+    }
+    .logo-pill { background: #ffffff; padding: 6px 12px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); display: inline-flex; align-items: center; justify-content: center; }
+    .logo-pill img { height: 38px; width: auto; object-fit: contain; }
+    .main-container { max-width: 620px; margin-top: -22px; }
+    .nav-tabs-custom { background: #fff; padding: 6px; border-radius: 16px; box-shadow: 0 4px 16px rgba(15, 44, 89, 0.1); }
+    .nav-tabs-custom .nav-link { border-radius: 12px; color: #64748b; font-weight: 500; padding: 10px 12px; transition: all 0.2s ease; }
+    .nav-tabs-custom .nav-link.active { background: linear-gradient(135deg, var(--brand-navy), #1a4485); color: #fff; box-shadow: 0 4px 10px rgba(15, 44, 89, 0.28); }
+    .card-custom { background: #fff; border: none; border-radius: 18px; box-shadow: 0 4px 18px rgba(15, 44, 89, 0.06); }
+    .section-title { font-size: 0.84rem; font-weight: 600; color: var(--brand-navy); letter-spacing: 0.3px; margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
+    .section-title i { color: var(--brand-orange); }
+    .form-label { font-weight: 500; font-size: 0.88rem; color: #334155; margin-bottom: 4px; }
+    .form-control, .form-select { border-radius: 11px; border-color: #cbd5e1; padding: 9px 12px; font-size: 0.94rem; }
+    .form-control:focus, .form-select:focus { border-color: var(--brand-orange); box-shadow: 0 0 0 3px rgba(243, 112, 33, 0.16); }
+    .readonly-chip { background-color: var(--brand-ice) !important; color: var(--brand-navy); font-weight: 500; font-size: 0.82rem; border-color: #d7e6f5; border-radius: 9px; }
+    .photo-box { background: #fff; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 10px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+    .photo-box.captured { border-style: solid; border-color: #16a34a; background: #f0fdf4; }
+    .btn-camera { border-color: var(--brand-navy); color: var(--brand-navy); }
+    .btn-camera:hover { background-color: var(--brand-navy); color: #fff; }
+    .photo-preview { height: 88px; width: 100%; object-fit: cover; border-radius: 8px; margin-top: 8px; display: none; }
+    .btn-submit-main { background: linear-gradient(135deg, var(--brand-orange), var(--brand-red)); border: none; border-radius: 14px; padding: 13px; font-weight: 600; color: #fff; box-shadow: 0 6px 16px rgba(243, 112, 33, 0.3); }
+    .btn-submit-main:disabled { background: #94a3b8; box-shadow: none; }
+    .history-card { cursor: pointer; border: none; border-left: 4px solid var(--brand-orange); border-radius: 14px; box-shadow: 0 2px 10px rgba(15, 44, 89, 0.06); }
+    .modal-photo { width: 100%; max-height: 280px; object-fit: contain; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(4px); z-index: 9999; display: none; align-items: center; justify-content: center; flex-direction: column; }
+  </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+  <div class="spinner-border mb-2" style="width: 2.5rem; height: 2.5rem; color: var(--brand-orange);" role="status"></div>
+  <div class="fw-medium" style="color: var(--brand-navy);" id="loaderText">กำลังโหลดข้อมูล...</div>
+</div>
+
+<div class="app-header">
+  <div class="container" style="max-width: 620px;">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="logo-pill">
+        <img id="companyLogo" alt="Peenong & Saha Oil Transport">
+      </div>
+      <div class="text-end ms-auto">
+        <h6 class="mb-0 fw-bold">ระบบบันทึกการล้างรถ</h6>
+        <small class="opacity-75" style="font-size: 0.76rem;">ตรวจสอบความสะอาด &amp; ค่าใช้จ่ายฟลีตขนส่งน้ำมัน</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container main-container">
+  <ul class="nav nav-pills nav-fill nav-tabs-custom mb-3">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-form" type="button">
+        <i class="bi bi-pencil-square me-1"></i> บันทึกข้อมูล
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-history" type="button">
+        <i class="bi bi-clock-history me-1"></i> ประวัติย้อนหลัง
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-form">
+      <form id="washForm" class="card card-custom p-3 p-sm-4">
+
+        <div class="section-title"><i class="bi bi-person-badge-fill"></i> ข้อมูลพนักงานและรถ</div>
+
+        <div class="mb-3">
+          <label class="form-label">รหัส / ชื่อพนักงาน (พขร.) *</label>
+          <input class="form-control" list="empList" id="empInput" placeholder="พิมพ์รหัสหรือชื่อเพื่อค้นหา..." required>
+          <datalist id="empList"></datalist>
+          <div class="row g-2 mt-1">
+            <div class="col-7"><input type="text" class="form-control form-control-sm readonly-chip" id="empName" placeholder="ชื่อพนักงาน" readonly></div>
+            <div class="col-5"><input type="text" class="form-control form-control-sm readonly-chip" id="empFleet" placeholder="ฟลีตสาขา" readonly></div>
+          </div>
+          <input type="hidden" id="empId">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">เลขทะเบียนรถ *</label>
+          <input class="form-control" list="vehList" id="plateInput" placeholder="พิมพ์เลขทะเบียน..." required>
+          <datalist id="vehList"></datalist>
+          <div class="row g-2 mt-1">
+            <div class="col-6"><input type="text" class="form-control form-control-sm readonly-chip" id="vehType" placeholder="ประเภทรถ" readonly></div>
+            <div class="col-6"><input type="text" class="form-control form-control-sm readonly-chip" id="vehFleet" placeholder="ฟลีตสาขารถ" readonly></div>
+          </div>
+        </div>
+
+        <hr class="text-muted opacity-25 my-2">
+        <div class="section-title mt-2"><i class="bi bi-calendar-check-fill"></i> รายละเอียดการล้าง</div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label">วันที่ล้าง *</label>
+            <input type="date" class="form-control" id="washDate" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label">ค่าล้างรถ (บาท) *</label>
+            <input type="number" class="form-control readonly-chip" id="price" placeholder="ดึงอัตโนมัติ" readonly required>
+          </div>
+        </div>
+
+        <div id="washCountAlert" class="alert py-2 px-3 small mb-3 fw-medium rounded-3" style="display:none;"></div>
+
+        <div class="mb-3">
+          <label class="form-label">สถานที่ล้าง *</label>
+          <select class="form-select" id="location" required>
+            <option value="">-- เลือกสถานที่ล้าง --</option>
+            <option value="ฟลีตระยอง">ฟลีตระยอง</option>
+            <option value="ฟลีตแหลมฉบัง">ฟลีตแหลมฉบัง</option>
+            <option value="ฟลีตใหม่พระประแดง">ฟลีตใหม่พระประแดง</option>
+            <option value="ฟลีตพระประแดงเก่า">ฟลีตพระประแดงเก่า</option>
+            <option value="ฟลีตสระบุรี">ฟลีตสระบุรี</option>
+            <option value="ฟลีตสุราษฯ">ฟลีตสุราษฯ</option>
+            <option value="ฟลีตสงขลา">ฟลีตสงขลา</option>
+            <option value="ล้างภายนอก / ปั๊ม">ล้างภายนอก / ปั๊ม</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">หมายเหตุ</label>
+          <textarea class="form-control" id="note" rows="2" placeholder="ระบุเพิ่มเติม (ถ้ามี)"></textarea>
+        </div>
+
+        <div class="section-title mt-1"><i class="bi bi-camera-fill"></i> ถ่ายรูปยืนยัน</div>
+
+        <div class="accordion mb-4" id="photoAccordion">
+          <div class="accordion-item border-0 bg-light rounded-3 overflow-hidden" id="basicAccordionItem">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed bg-light fw-medium" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBasic">
+                <i class="bi bi-images me-2" style="color: var(--brand-orange);"></i> ถ่ายรูปรถ 6 มุม (ประทับเวลาอัตโนมัติ)
+              </button>
+            </h2>
+            <div id="collapseBasic" class="accordion-collapse collapse" data-bs-parent="#photoAccordion">
+              <div class="accordion-body p-2"><div class="row g-2" id="basicPhotosContainer"></div></div>
+            </div>
+          </div>
+
+          <div class="accordion-item border-0 bg-light rounded-3 overflow-hidden mt-2" id="tankerAccordionItem" style="display:none;">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed bg-light fw-medium" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTanker">
+                <i class="bi bi-images me-2" style="color: var(--brand-orange);"></i> ถ่ายรูปตรวจล้างแท้งค์ 12 จุด (ประทับเวลาอัตโนมัติ)
+              </button>
+            </h2>
+            <div id="collapseTanker" class="accordion-collapse collapse" data-bs-parent="#photoAccordion">
+              <div class="accordion-body p-2"><div class="row g-2" id="tankerPhotosContainer"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-lg w-100 btn-submit-main">
+          <i class="bi bi-check-circle me-1"></i> บันทึกข้อมูล
+        </button>
+      </form>
+    </div>
+
+    <div class="tab-pane fade" id="tab-history">
+      <div class="input-group mb-3 shadow-sm">
+        <span class="input-group-text bg-white border-end-0 rounded-start-3"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control border-start-0 rounded-end-3" id="historySearch" placeholder="ค้นหา ทะเบียนรถ, ชื่อพนักงาน, สาขา หรือวันที่...">
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="historyDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-bottom-0 pb-1">
+        <h6 class="modal-title fw-bold" style="color: var(--brand-navy);" id="modalTitle">รายละเอียดการล้างรถ</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-2" id="modalBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // วาง URL เว็บแอปที่ได้จาก Google Apps Script (ขั้นตอนที่ 1)
+  const API_URL = 'วาง_URL_WEB_APP_ของ_APPS_SCRIPT_ที่นี่';
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+
+  let LOGO_DATA_URL = '';
+  const MAX_WASH = 4;
+  let masterData = { employees: [], vehicles: [], recentLogs: [], washCounts: {} };
+  let displayedLogs = [];
+  const compressedPhotos = {};
+
+  const basicSlots = [
+    { key: 'front', label: 'รูปด้านหน้า' }, { key: 'back', label: 'รูปด้านหลัง' },
+    { key: 'left', label: 'รูปด้านซ้าย' }, { key: 'right', label: 'รูปด้านขวา' },
+    { key: 'cabin', label: 'รูปภายในรถ' }, { key: 'tankTop', label: 'รูปหลังแท้งค์' }
+  ];
+
+  const tankerSlots = [
+    { key: 's1', label: '1. ด้านหน้ารถ' }, { key: 's2', label: '2. ภายในหัวเก๋ง' },
+    { key: 's3', label: '3. หลังแท้งค์ตลอดแนว' }, { key: 's4', label: '4. ซองบนแท้งค์ ซ้าย' },
+    { key: 's5', label: '5. ซองบนแท้งค์ ขวา' }, { key: 's6', label: '6. ข้างแท้งค์ ซ้าย' },
+    { key: 's7', label: '7. ข้างแท้งค์ ขวา' }, { key: 's8', label: '8. ด้านท้ายแท้งค์' },
+    { key: 's9_1', label: '9.1 วาล์วตัวที่ 1' }, { key: 's9_2', label: '9.2 วาล์วตัวที่ 2' },
+    { key: 's9_3', label: '9.3 วาล์วตัวที่ 3' }, { key: 's9_4', label: '9.4 วาล์วตัวที่ 4' }
+  ];
+
+  function initLogo() {
+    const logoImg = document.getElementById('companyLogo');
+    logoImg.src = LOGO_DATA_URL || 'icon-512.png';
+  }
+
+  function renderPhotoInputs(slots, containerId) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = slots.map(s => `
+      <div class="col-6">
+        <div class="photo-box" id="box_${s.key}">
+          <div>
+            <div class="d-flex justify-content-between align-items-start gap-1 mb-2">
+              <label class="form-label mb-0" style="font-size:0.78rem; line-height:1.25;">${s.label}</label>
+              <span id="status_${s.key}" class="badge bg-secondary-subtle text-secondary" style="font-size:0.65rem;">รอถ่าย</span>
+            </div>
+            <label class="btn btn-camera btn-sm w-100 py-1" style="font-size:0.78rem;">
+              <i class="bi bi-camera-fill me-1"></i>ถ่ายรูป
+              <input type="file" accept="image/*" capture="environment" class="d-none" onchange="handleImageUpload(event, '${s.key}')">
+            </label>
+          </div>
+          <img id="prev_${s.key}" class="photo-preview">
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function handleImageUpload(event, key) {
+    const file = event.target.files[0];
+    if (!file) { delete compressedPhotos[key]; return; }
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 1280;
+        let w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+        canvas.width = w; canvas.height = h;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear() + 543;
+        const hh = String(now.getHours()).padStart(2, '0');
+        const min = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        const plateText = document.getElementById('plateInput').value.trim();
+        const stampText = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}` + (plateText ? ` | ${plateText}` : '');
+
+        const fontSize = Math.max(18, Math.round(w * 0.028));
+        ctx.font = `bold ${fontSize}px Prompt, sans-serif`;
+        const pad = Math.round(fontSize * 0.5);
+        const textW = ctx.measureText(stampText).width;
+        const boxW = textW + pad * 2;
+        const boxH = fontSize + pad * 1.4;
+        const x = w - boxW - Math.round(w * 0.02);
+        const y = h - boxH - Math.round(h * 0.02);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        ctx.fillRect(x, y, boxW, boxH);
+        ctx.fillStyle = '#FFE066';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stampText, x + pad, y + boxH / 2);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        compressedPhotos[key] = { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] };
+
+        const prev = document.getElementById('prev_' + key);
+        prev.src = dataUrl;
+        prev.style.display = 'block';
+
+        const box = document.getElementById('box_' + key);
+        if (box) box.classList.add('captured');
+
+        const statusBadge = document.getElementById('status_' + key);
+        if (statusBadge) { statusBadge.className = 'badge bg-success'; statusBadge.innerText = '✓'; }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetPhotoBadge(key) {
+    delete compressedPhotos[key];
+    const prev = document.getElementById('prev_' + key);
+    if (prev) prev.style.display = 'none';
+    const box = document.getElementById('box_' + key);
+    if (box) box.classList.remove('captured');
+    const statusBadge = document.getElementById('status_' + key);
+    if (statusBadge) { statusBadge.className = 'badge bg-secondary-subtle text-secondary'; statusBadge.innerText = 'รอถ่าย'; }
+  }
+
+  function updatePhotoSectionsByFleet(fleet) {
+    const isPhraPradaeng = (fleet || '').includes('พระประแดง');
+    const basicItem = document.getElementById('basicAccordionItem');
+    const tankerItem = document.getElementById('tankerAccordionItem');
+    const collapseBasic = document.getElementById('collapseBasic');
+    const collapseTanker = document.getElementById('collapseTanker');
+
+    if (isPhraPradaeng) {
+      basicItem.style.display = 'none';
+      tankerItem.style.display = 'block';
+      bootstrap.Collapse.getOrCreateInstance(collapseTanker, { toggle: false }).show();
+      basicSlots.forEach(s => resetPhotoBadge(s.key));
+    } else {
+      basicItem.style.display = 'block';
+      tankerItem.style.display = 'none';
+      bootstrap.Collapse.getOrCreateInstance(collapseBasic, { toggle: false }).show();
+      tankerSlots.forEach(s => resetPhotoBadge(s.key));
+    }
+  }
+
+  function updateWashCountDisplay() {
+    const empId = document.getElementById('empId').value.trim();
+    const plate = document.getElementById('plateInput').value.trim();
+    const washDate = document.getElementById('washDate').value;
+    const alertBox = document.getElementById('washCountAlert');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (!empId || !plate || !washDate) {
+      alertBox.style.display = 'none';
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> บันทึกข้อมูล';
+      return 0;
+    }
+
+    const ym = washDate.slice(0, 7);
+    const key = `${empId}|${plate}|${ym}`;
+    const count = (masterData.washCounts && masterData.washCounts[key]) ? masterData.washCounts[key] : 0;
+
+    alertBox.style.display = 'block';
+    if (count >= MAX_WASH) {
+      alertBox.className = 'alert alert-danger py-2 px-3 small mb-3 fw-medium rounded-3';
+      alertBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> เดือนนี้ล้างไปแล้ว <strong>${count} / ${MAX_WASH} ครั้ง</strong> — ครบโควต้าแล้ว ไม่สามารถบันทึกเพิ่มได้`;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> ครบ 4 ครั้งแล้ว (ไม่สามารถบันทึกได้)';
+    } else {
+      alertBox.className = 'alert py-2 px-3 small mb-3 fw-medium rounded-3';
+      alertBox.style.backgroundColor = 'var(--brand-ice)';
+      alertBox.style.color = 'var(--brand-navy)';
+      alertBox.innerHTML = `<i class="bi bi-info-circle-fill me-1" style="color: var(--brand-orange);"></i> เดือนนี้ล้างไปแล้ว <strong>${count} / ${MAX_WASH} ครั้ง</strong> (ครั้งนี้จะเป็นครั้งที่ ${count + 1})`;
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> บันทึกข้อมูล';
+    }
+    return count;
+  }
+
+  function setLoader(show, text = 'กำลังโหลด...') {
+    document.getElementById('loaderText').innerText = text;
+    document.getElementById('loader').style.display = show ? 'flex' : 'none';
+  }
+
+  function loadApp() {
+    initLogo();
+    document.getElementById('washDate').valueAsDate = new Date();
+    renderPhotoInputs(basicSlots, 'basicPhotosContainer');
+    renderPhotoInputs(tankerSlots, 'tankerPhotosContainer');
+    updatePhotoSectionsByFleet('');
+    updateWashCountDisplay();
+
+    setLoader(true, 'กำลังดึงข้อมูลพนักงานและรถ...');
+    fetch(`${API_URL}?action=init`)
+      .then(r => r.json())
+      .then(res => {
+        masterData = res;
+        if (res.logoDataUrl) { LOGO_DATA_URL = res.logoDataUrl; initLogo(); }
+        document.getElementById('empList').innerHTML = res.employees.map(e => `<option value="${e.id} | ${e.name}">`).join('');
+        document.getElementById('vehList').innerHTML = res.vehicles.map(v => `<option value="${v.plate}">`).join('');
+        renderHistory(res.recentLogs);
+        updateWashCountDisplay();
+        setLoader(false);
+      })
+      .catch(err => {
+        setLoader(false);
+        alert('โหลดข้อมูลไม่สำเร็จ: ' + err.message);
+      });
+  }
+
+  function buildModalPhotoHtml(photos) {
+    if (!photos || !photos.length) return '<div class="text-center text-muted py-3 bg-light rounded-3">ไม่มีรูปภาพแนบในรายการนี้</div>';
+    return `<div class="row g-3">` + photos.map(p => {
+      if (p.dataUrl) {
+        return `<div class="col-12 col-sm-6"><div class="p-2 bg-light rounded-3"><div class="small fw-medium text-dark mb-1">${p.label}</div><a href="${p.value}" target="_blank"><img src="${p.dataUrl}" class="modal-photo" alt="${p.label}"></a></div></div>`;
+      } else if (p.value.startsWith('http')) {
+        const match = p.value.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        const imgUrl = match ? `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000` : p.value;
+        return `<div class="col-12 col-sm-6"><div class="p-2 bg-light rounded-3"><div class="small fw-medium text-dark mb-1">${p.label}</div><a href="${p.value}" target="_blank"><img src="${imgUrl}" class="modal-photo" loading="lazy" alt="${p.label}"></a></div></div>`;
+      } else {
+        return `<div class="col-12"><div class="p-2 bg-light rounded-3 small text-secondary"><strong>${p.label}:</strong> ${p.value}${p.error ? `<div class="text-danger mt-1">${p.error}</div>` : ''}</div></div>`;
+      }
+    }).join('') + `</div>`;
+  }
+
+  function openHistoryModal(idx) {
+    const l = displayedLogs[idx];
+    if (!l) return;
+
+    document.getElementById('modalTitle').innerHTML = `<i class="bi bi-truck me-1" style="color:var(--brand-orange);"></i> ทะเบียน ${l.plate} (${l.fleet || '-'})`;
+    const headerHtml = `
+      <div class="p-3 rounded-3 mb-3 small" style="background-color: var(--brand-ice);">
+        <div class="mb-1"><i class="bi bi-person me-1" style="color:var(--brand-navy);"></i> <strong>พนักงาน:</strong> ${l.empId} ${l.empName}</div>
+        <div class="mb-1"><i class="bi bi-calendar3 me-1" style="color:var(--brand-navy);"></i> <strong>วันที่ล้าง:</strong> ${l.washDate} • <i class="bi bi-geo-alt me-1" style="color:var(--brand-orange);"></i>${l.location}</div>
+        <div><i class="bi bi-cash-coin me-1 text-success"></i> <strong>ค่าล้างรถ:</strong> <span class="text-success fw-semibold">${l.price} บาท</span></div>
+        ${l.note ? `<div class="mt-1"><i class="bi bi-chat-left-text me-1 text-secondary"></i> <strong>หมายเหตุ:</strong> ${l.note}</div>` : ''}
+      </div>
+      <h6 class="fw-semibold mb-2" style="color:var(--brand-navy);"><i class="bi bi-images me-1" style="color:var(--brand-orange);"></i> รูปภาพที่แนบ (${l.photos ? l.photos.length : 0} รูป)</h6>
+    `;
+
+    const needsResolve = l.photos && l.photos.some(p => !p.value.startsWith('http') && !p.dataUrl);
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('historyDetailModal'));
+
+    if (needsResolve && !l.resolvedPhotos) {
+      document.getElementById('modalBody').innerHTML = headerHtml + `<div class="text-center py-4" style="color:var(--brand-navy);"><div class="spinner-border spinner-border-sm me-2" style="color:var(--brand-orange);"></div>กำลังดึงรูปภาพจาก Google Drive...</div>`;
+      modal.show();
+
+      fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'resolvePhotos', photos: l.photos }) })
+        .then(r => r.json())
+        .then(resolved => {
+          l.resolvedPhotos = resolved;
+          document.getElementById('modalBody').innerHTML = headerHtml + buildModalPhotoHtml(resolved);
+        })
+        .catch(err => {
+          document.getElementById('modalBody').innerHTML = headerHtml + `<div class="alert alert-danger small">${err.message}</div>`;
+        });
+    } else {
+      document.getElementById('modalBody').innerHTML = headerHtml + buildModalPhotoHtml(l.resolvedPhotos || l.photos);
+      modal.show();
+    }
+  }
+
+  function renderHistory(logs) {
+    displayedLogs = logs || [];
+    const el = document.getElementById('historyList');
+    if (!displayedLogs.length) {
+      el.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>ไม่พบรายการบันทึก</div>';
+      return;
+    }
+    el.innerHTML = displayedLogs.map((l, idx) => {
+      const photoCount = l.photos ? l.photos.length : 0;
+      return `
+        <div class="card history-card p-3 mb-2" onclick="openHistoryModal(${idx})">
+          <div class="d-flex justify-content-between align-items-center">
+            <div><strong style="color: var(--brand-navy);">${l.plate}</strong> <span class="badge bg-light text-secondary border ms-1 fw-normal">${l.fleet || '-'}</span></div>
+            <span class="badge bg-success-subtle text-success fw-semibold px-2 py-1">${l.price} บาท</span>
+          </div>
+          <div class="small text-dark mt-2"><i class="bi bi-person me-1 text-muted"></i>${l.empId} ${l.empName}</div>
+          <div class="d-flex justify-content-between align-items-center mt-1">
+            <span class="small text-muted"><i class="bi bi-calendar3 me-1"></i>${l.washDate} • ${l.location}</span>
+            <span class="badge rounded-pill px-2" style="background-color: var(--brand-ice); color: var(--brand-navy);">
+              <i class="bi bi-image me-1" style="color: var(--brand-orange);"></i>${photoCount > 0 ? `${photoCount} รูป` : 'รายละเอียด'}
+            </span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('historySearch').addEventListener('input', function() {
+    const q = this.value.trim().toLowerCase();
+    if (!q) { renderHistory(masterData.recentLogs); return; }
+    const filtered = (masterData.recentLogs || []).filter(l =>
+      (l.plate || '').toLowerCase().includes(q) || (l.empId || '').toLowerCase().includes(q) ||
+      (l.empName || '').toLowerCase().includes(q) || (l.fleet || '').toLowerCase().includes(q) ||
+      (l.washDate || '').toLowerCase().includes(q)
+    );
+    renderHistory(filtered);
+  });
+
+  document.getElementById('empInput').addEventListener('input', function() {
+    const val = this.value.trim();
+    const emp = masterData.employees.find(e => val.startsWith(e.id) || e.name === val);
+    document.getElementById('empId').value = emp ? emp.id : '';
+    document.getElementById('empName').value = emp ? emp.name : '';
+    document.getElementById('empFleet').value = emp ? emp.fleet : '';
+    updateWashCountDisplay();
+  });
+
+  document.getElementById('plateInput').addEventListener('input', function() {
+    const val = this.value.trim();
+    const veh = masterData.vehicles.find(v => v.plate === val);
+    document.getElementById('vehType').value = veh ? veh.type : '';
+    document.getElementById('vehFleet').value = veh ? veh.fleet : '';
+    document.getElementById('price').value = veh ? veh.price : '';
+    updatePhotoSectionsByFleet(veh ? veh.fleet : '');
+    updateWashCountDisplay();
+  });
+
+  document.getElementById('washDate').addEventListener('change', updateWashCountDisplay);
+
+  document.getElementById('washForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const empId = document.getElementById('empId').value;
+    if (!empId) { alert('กรุณาเลือกพนักงานจากรายการที่กำหนด'); return; }
+    if (updateWashCountDisplay() >= MAX_WASH) { alert(`ไม่สามารถบันทึกได้ เนื่องจากล้างครบ ${MAX_WASH} ครั้งในเดือนนี้แล้ว`); return; }
+
+    const payload = {
+      empId: empId, empName: document.getElementById('empName').value, empFleet: document.getElementById('empFleet').value,
+      plate: document.getElementById('plateInput').value.trim(), vehType: document.getElementById('vehType').value,
+      vehFleet: document.getElementById('vehFleet').value, washDate: document.getElementById('washDate').value,
+      price: document.getElementById('price').value, location: document.getElementById('location').value,
+      note: document.getElementById('note').value, photos: compressedPhotos
+    };
+
+    setLoader(true, 'กำลังบันทึกและอัปโหลดรูปภาพ...');
+    fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'save', payload: payload }) })
+      .then(r => r.json())
+      .then(res => {
+        setLoader(false);
+        alert(res.message);
+        if (res.success) {
+          document.getElementById('washForm').reset();
+          basicSlots.forEach(s => resetPhotoBadge(s.key));
+          tankerSlots.forEach(s => resetPhotoBadge(s.key));
+          loadApp();
+        }
+      })
+      .catch(err => { setLoader(false); alert('บันทึกไม่สำเร็จ: ' + err.message); });
+  });
+
+  window.onload = loadApp;
+</script>
+</body>
+</html>
